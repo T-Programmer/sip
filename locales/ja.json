@@ -92,6 +92,11 @@
     "loadFailed": "Pinterest を開けません。再試行するかブラウザで開いてください。",
     "logoutFailed": "ログアウトできません。再試行してください。"
   },
+  "release055": {
+    "desktop": "ポッドキャストのプレーヤーからデスクトップ字幕を開き、ドラッグで位置を調整できます。",
+    "background": "別のアプリに切り替えたり、Sip を最小化したりしても、再生中の文を表示します。",
+    "captions": "デスクトップ字幕にも字幕の言語と対訳の表示順が反映されます。"
+  },
   "release054": {
     "pinterest": "Pinterest でピン、クリエイター、ボードを検索。ログインすると公開ボードを選んで購読できます。",
     "vision": "画像対応モデルに記事の挿絵を番号で指定して質問したり、元の画像を参考に新しい画像を作成したりできます。",
@@ -1140,6 +1145,9 @@
     "audioSubtitles": "プレーヤー下の字幕",
     "showAudioSubs": "音声字幕を表示",
     "hideAudioSubs": "音声字幕を隠す",
+    "desktopSubtitles": "デスクトップ字幕",
+    "showDesktopSubs": "デスクトップ字幕を表示",
+    "hideDesktopSubs": "デスクトップ字幕を隠す",
     "replaySentence": "もう一度聞く",
     "nextSentence": "次の文",
     "videoOverlayToggle": "動画内バイリンガル字幕",

@@ -92,6 +92,11 @@
     "loadFailed": "無法開啟 Pinterest，請重試或使用瀏覽器。",
     "logoutFailed": "本機登出失敗，請重試。"
   },
+  "release055": {
+    "desktop": "Podcast 播放器支援桌面字幕，可以拖曳調整位置。",
+    "background": "切換 App 或將細品縮到最小時，仍能看到目前的句子。",
+    "captions": "桌面字幕沿用隨聽字幕的語言和雙語順序。"
+  },
   "release054": {
     "pinterest": "在 Pinterest 搜尋圖片、作者和圖板，登入後可勾選要訂閱的公開圖板。",
     "vision": "用支援讀圖的模型詢問文章配圖，可按圖片編號追問，也能參考原圖創作。",
@@ -1140,6 +1145,9 @@
     "audioSubtitles": "播放器下方字幕",
     "showAudioSubs": "顯示隨聽字幕",
     "hideAudioSubs": "隱藏隨聽字幕",
+    "desktopSubtitles": "桌面字幕",
+    "showDesktopSubs": "顯示桌面字幕",
+    "hideDesktopSubs": "隱藏桌面字幕",
     "replaySentence": "重聽這句",
     "nextSentence": "下一句",
     "videoOverlayToggle": "畫面疊加雙語字幕",

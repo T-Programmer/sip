@@ -1,7 +1,7 @@
 /**
  * [INPUT]: AudioPlayer 离线窗口、字幕时间索引和中英句对。
  * [OUTPUT]: 核对问答听写。精读、卡片和导读并存时核对四个入口的导出字体。验证换位与专注往返不重开音频。覆盖跳句、校准、断句、开关、窄窗和译文流入。
- * [POS]: 与视频播放器交互测试互补，单独验证音频播放器下方的随听字幕。
+ * [POS]: 与视频播放器交互测试互补，验证随听字幕与桌面字幕的同步和窗口生命周期。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import { open, test, expect } from "nsh/test";
@@ -14,6 +14,7 @@ const launch = (scenario = "", width = 1400, height = 780) => open("./AudioPlaye
 const now = "id:audio-current";
 const next = "id:audio-next";
 const toggle = "id:audio-subtitle-toggle";
+const desktopToggle = "id:desktop-subtitle-toggle";
 const zh = "放下手机，认真听对面的人说话，我们会注意到什么？";
 const en = "What do we notice when we put our phones away and really listen to the person across from us?";
 
@@ -35,6 +36,57 @@ test("音频 · 左栏显示当前句和下一句，收起右栏仍可重听并�
   await app.press(toggle);
   await app.waitFor(now);
   expect(app.accessibility(now)?.label).toContain("00:40");
+});
+
+test("播客 · 桌面字幕独立开关，切换应用、变速和跳句时沿用播放器时间", async () => {
+  using app = await launch("play");
+  await app.waitFor(desktopToggle);
+  expect(app.windowIds()).toEqual(["main"]);
+  await app.press(toggle);
+  await app.press(desktopToggle);
+  const panel = app.window("desktop-subtitles");
+  const caption = () => app.accessibility("id:desktop-current")?.label;
+  expect(caption()).toBe(zh + " " + en);
+  expect(app.accessibility(desktopToggle)?.selected).toBe(true);
+  await app.setLifecycle("inactive");
+  expect(panel.state()?.visible).toBe(true);
+  expect(panel.state()?.focused).toBe(false);
+  await app.setLifecycle("active");
+  await app.press("id:subtitle-line-2");
+  await app.press("id:media-rate");
+  await app.press("id:media-rate-1.5");
+  expect(caption()).toContain("我们开始听见那些细节。");
+  expect(app.audio().some(call => call.command === "set" && call.rate === 1.5)).toBe(true);
+  await app.press("label:后退 15 秒");
+  expect(app.shows("id:desktop-current")).toBe(false);
+  await app.press("label:后退 15 秒");
+  await app.press("label:后退 15 秒");
+  expect(panel.state()).toBe(null);
+  await app.press("id:subtitle-line-1");
+  expect(caption()).toBe(zh + " " + en);
+  expect(app.audio().filter(call => call.command === "open").length).toBe(1);
+  await app.press("id:desktop-subtitle-close");
+  expect(app.windowIds()).toEqual(["main"]);
+  expect(app.accessibility(desktopToggle)?.selected).toBe(false);
+  await app.press(desktopToggle);
+  await app.press(desktopToggle);
+  expect(app.windowIds()).toEqual(["main"]);
+  expect(app.shows(now)).toBe(false);
+});
+
+test("播客 · 主窗口最小化后桌面字幕仍可见，播完收起最后一句", async () => {
+  using app = await launch("play");
+  await app.waitFor(desktopToggle);
+  await app.press(desktopToggle);
+  await app.press("id:subtitle-line-3");
+  expect(app.accessibility("id:desktop-current")?.label).toContain("一个停顿");
+  await app.press("id:minimize-main");
+  expect(app.window("main").state()?.minimized).toBe(true);
+  const panel = app.window("desktop-subtitles");
+  expect(panel.state()?.visible).toBe(true);
+  expect(panel.state()?.focused).toBe(false);
+  await app.endAudio();
+  expect(app.windowIds()).toEqual(["main"]);
 });
 
 test("音频 · 重听、跳句和右栏时间戳共用实际播放器与校准时间",async()=>{
@@ -79,8 +131,11 @@ test("音频 · 伴读换位和专注往返保留双语当前句，同一播放�
 test("音频 · 译文到达前读原文，中文模式原位替换且不重复",async()=>{
   using app=await launch("stream");
   await app.waitFor(now);
+  await app.press(desktopToggle);
+  expect(app.accessibility("id:desktop-current")?.label).toBe(en);
   expect(app.accessibility(now)?.label).toContain(en);
   await app.wait(1000);
+  expect(app.accessibility("id:desktop-current")?.label).toBe(zh);
   expect(app.accessibility(now)?.label).toContain(zh);
   expect(app.shows("id:audio-current-secondary")).toBe(false);
 });
@@ -90,7 +145,7 @@ test("音频 · 窄窗和大字号可读，展开简介不挡控件，开关与�
   await app.waitFor(now);
   await app.wait(60);
   expect(app.accessibility(now)?.label).toContain(zh+" "+en);
-  for (const id of [now,toggle,"id:media-rate","id:media-play-toggle","id:media-episode-notes"]) {
+  for (const id of [now,toggle,desktopToggle,"id:media-rate","id:media-play-toggle","id:media-episode-notes"]) {
     expect(app.layout(id)?.clipped).toBe(false);
   }
   await app.press("id:media-episode-notes");
@@ -128,14 +183,19 @@ test("音频 · 原文优先、上播下字幕和无转写节目互不重复",as
   using a=await launch("first");
   await a.waitFor(now);
   expect(a.accessibility(now)?.label).toContain(en+" "+zh);
+  await a.press(desktopToggle);
+  expect(a.accessibility("id:desktop-current")?.label).toBe(en+" "+zh);
   using b=await launch("below");
   await b.waitFor("id:subtitle-line-1");
   expect(b.shows(now)).toBe(false);
   expect(b.shows(toggle)).toBe(false);
+  await b.press(desktopToggle);
+  expect(b.window("desktop-subtitles").state()?.visible).toBe(true);
   using c=await launch("empty");
   await c.waitFor("id:media-play-toggle");
   expect(c.shows("id:audio-subtitles")).toBe(false);
   expect(c.shows(toggle)).toBe(false);
+  expect(c.shows(desktopToggle)).toBe(false);
 });
 
 test("音频 · 句界不滞后，单词校准一次，双语句对同时推进",()=>{

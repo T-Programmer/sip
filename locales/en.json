@@ -92,6 +92,11 @@
     "loadFailed": "Couldn’t open Pinterest. Retry or use a browser.",
     "logoutFailed": "Couldn’t sign out locally. Try again."
   },
+  "release055": {
+    "desktop": "Open a movable desktop caption window from the podcast player.",
+    "background": "Keep the current line in view when you switch apps or minimize Sip.",
+    "captions": "Desktop captions follow your caption language and bilingual line order."
+  },
   "release054": {
     "pinterest": "Search Pinterest for Pins, creators and boards. Sign in to follow selected public boards.",
     "vision": "Ask a vision model about an article’s images by number, or use them as inspiration for a new image.",
@@ -1140,6 +1145,9 @@
     "audioSubtitles": "Captions below player",
     "showAudioSubs": "Show audio captions",
     "hideAudioSubs": "Hide audio captions",
+    "desktopSubtitles": "Desktop captions",
+    "showDesktopSubs": "Show desktop captions",
+    "hideDesktopSubs": "Hide desktop captions",
     "replaySentence": "Replay this line",
     "nextSentence": "Next line",
     "videoOverlayToggle": "In-Video Bilingual Subtitles",

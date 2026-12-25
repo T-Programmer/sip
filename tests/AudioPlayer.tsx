@@ -1,11 +1,11 @@
 /**
  * [INPUT]: voiceFixture 模拟听写。纯音频单集、播放器设置与双语字幕。音频命令只在无头测试中启用。
- * [OUTPUT]: 记录四类媒体 PDF 导出的字体。挂载实际的 MediaWorkspace，允许切换布局、延迟译文和模拟较老的偏好。
+ * [OUTPUT]: 记录四类媒体 PDF 导出的字体。挂载实际的 MediaWorkspace，允许最小化主窗口、切换布局、延迟译文和模拟较老的偏好。
  * [POS]: AudioPlayer.test.tsx 的离线窗口。不访问真实播客或保存用户偏好。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import "./voiceFixture";
-import { mount, Storage } from "nsh";
+import { mount, Storage, Text, View } from "nsh";
 import { setLocale } from "nsh/i18n";
 import { Window } from "nsh/desktop";
 import "../src/store/firstTouch";
@@ -32,7 +32,7 @@ const orig = [
   "A pause can tell us a lot.",
 ];
 const zh = ["好的问题，往往源于倾听。", "放下手机，认真听对面的人说话，我们会注意到什么？", "我们开始听见那些细节。", "一个停顿，能传达很多意思。"];
-const times = [27, 33, 40, 45, 50];
+const times = [27, 33, 40, 45, 60];
 async function seed() {
   const scenario = await Storage.getItem("audio.case");
   const episode = {
@@ -65,5 +65,8 @@ async function seed() {
 }
 void seed();
 mount(() => <Window id="main" title="Sip" defaultSize={{width:1420,height:790}} titleBar={{style:"default"}}>
+  <View testID="minimize-main" role="button" onPress={() => Window.get("main")?.minimize()}>
+    <Text>最小化</Text>
+  </View>
   <MediaWorkspace />
 </Window>);

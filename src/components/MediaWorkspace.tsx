@@ -1,7 +1,7 @@
 /**
  * [INPUT]: AudioSubtitles 复用播放器时间和句子跳转。mediaReading 决定可见标签和专注状态。MediaFocusBar 复用原播放器。 desktopFiles 提供本机路径或文件操作文案。appStore 按单集提交收藏并公开写入状态。workspaceLayout 提供播放列宽。listeningSession 控制精听与队列。StudyDialog 操作字幕和时间轴。subtitleAt 定位当前句。Popup 在根层显示菜单。SipTooltip 提供播放器与顶栏按钮自定义悬停提示。WalkView 提供漫步返回按钮。SIP_ACCENT 提供品牌橙。youtubePlayer 提供 YouTube 内嵌桥接与原生流容灾。depends on nsh primitives (AudioPlayer, Video, WebView, Clipboard, openUrl), mediaSurface 与 PlaybackControls, appStore, bookStore (bookServer), Splitter, MediaCompanionPanel, MediaTranscriptBody, Icons, SipPixelFriend
  * [OUTPUT]: 换位不改变栏宽。专注时保留同一播放会话。 播放器和字幕栏共享最小宽度。右括号键切换字幕栏。分别反馈音频与原生视频播放失败。在暂停、切集与卸载时强制落盘未满 45 秒的收听/观看心跳，杜绝短时段精听漏记。exports MediaWorkspace 视频点按、全屏、节目倍速与逐句跳转 with official YouTube embed-first playback (6s prewarm, 20s start/buffer watchdogs, chrome-free shield), 3-tier native stream failover with mid-play stall watchdog & pre-expiry renewal, in-video bilingual subtitle overlay, zero-reload native fullscreen, draggable split ratio, and collapsible companion panel
- * [POS]: Right main pane of SipShell when browsing Video & Podcast (SubCast) channels
+ * [POS]: SipShell 音视频工作区。播客播放器独立控制随听字幕和桌面字幕。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import { toFileUrl } from "../utils/desktopFiles";
@@ -32,6 +32,7 @@ import {
   WebView,
   type WebViewRef,
 } from "nsh";
+import { isAvailable as hasDesktopWindows } from "nsh/desktop";
 import { activeThemePalette, SIP_ACCENT, SIP_LAYOUT } from "../utils/tokens";
 import { bookServer } from "../store/bookStore";
 import {
@@ -134,6 +135,7 @@ import {
   Languages,
   Maximize2,
   Minimize2,
+  Monitor,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
@@ -148,7 +150,8 @@ import {
 import { MediaCompanionPanel } from "./MediaCompanionPanel";
 import { MediaFocusBar } from "./MediaFocusBar";
 import { type CompanionTab, visibleMediaTab, mediaFocus, mediaFocused } from "../store/mediaReading";
-import { AudioSubtitles } from "./AudioSubtitles";
+import { AudioSubtitles, DesktopSubtitles } from "./AudioSubtitles";
+import { SipIconButton } from "./SipChrome";
 import { MediaTranscriptBody } from "./MediaTranscriptBody";
 import { SipEmptyState } from "./SipEmptyState";
 import { SipLiveEq, SipSpinner } from "./SipArt";
@@ -226,6 +229,7 @@ export function MediaWorkspace(props: { sidebarInline?: boolean; onToggleNavigat
   const paused = signal(true);
   const currentTime = signal(0);
   const duration = signal(0);
+  const atEnd = () => paused() && duration() > 0 && currentTime() >= duration() - 0.05;
   const rate = signal<number>(1);
 
   const videoMode = signal<"native" | "embed">("native");
@@ -592,7 +596,9 @@ export function MediaWorkspace(props: { sidebarInline?: boolean; onToggleNavigat
   const subMode = computed(() => sipSettings().subtitleMode || "bilingual");
   const zhFirst = computed(() => (sipSettings().subtitleOrder || "zh-first") === "zh-first");
   const subFontSize = computed(() => sipSettings().subtitleFontSize || 15);
-  const hasAudioCaptions = computed(() => isSideLayout() && !activeEpisodeDetail()?.episode.videoId && timed().length > 0);
+  const hasAudioTrack = computed(() => !activeEpisodeDetail()?.episode.videoId && timed().length > 0);
+  const hasAudioCaptions = computed(() => isSideLayout() && hasAudioTrack());
+  const desktopCaptionsOn = signal(false);
   const audioCaptionsOn = computed(() => sipSettings().audioSubtitles !== false);
   const audioCaptionAction = () => t(audioCaptionsOn() ? "media.hideAudioSubs" : "media.showAudioSubs");
   const videoOverlayOn = computed(() => sipSettings().videoSubtitleOverlay !== false);
@@ -1137,7 +1143,7 @@ export function MediaWorkspace(props: { sidebarInline?: boolean; onToggleNavigat
       }
       return;
     }
-    if(paused() && duration()>0 && currentTime()>=duration()-0.05){
+    if (atEnd()) {
       currentTime.set(0);
       if(videoStreamUrl())videoRef?.seek(0);
       else audioPlayer?.seek(0);
@@ -1615,7 +1621,11 @@ export function MediaWorkspace(props: { sidebarInline?: boolean; onToggleNavigat
   function TransportBar(tProps: { cinema?: boolean; embedded?: boolean }) {
     const det = activeEpisodeDetail;
     const isVideo = () => Boolean(det()?.episode.videoId);
-    const narrow=()=>scrubWidth()<(isVideo()?420:hasAudioCaptions()?375:315);
+    const narrow = () => {
+      if (isVideo()) return scrubWidth() < 420;
+      const extra = hasDesktopWindows && hasAudioTrack() ? 34 : 0;
+      return scrubWidth() < (hasAudioCaptions() ? 375 : 315) + extra;
+    };
     const pct = () =>
       duration() > 0 ? Math.min(100, Math.max(0, (currentTime() / duration()) * 100)) : 0;
 
@@ -1763,6 +1773,13 @@ export function MediaWorkspace(props: { sidebarInline?: boolean; onToggleNavigat
                 onPress={() => void updateSipTypography({ audioSubtitles: !audioCaptionsOn() })}>
                 <Ico icon={Subtitles} size={16} class={audioCaptionsOn() ? "text-sip-accent" : "text-muted-foreground"} />
               </View>
+            </If>
+            <If when={hasDesktopWindows && hasAudioTrack()}>
+              <SipIconButton testID="desktop-subtitle-toggle" icon={Monitor} iconSize={16}
+                active={desktopCaptionsOn} tooltipPlacement="top"
+                tooltip={() => t(desktopCaptionsOn() ? "media.hideDesktopSubs" : "media.showDesktopSubs")}
+                iconClass={() => desktopCaptionsOn() ? "text-sip-accent" : "text-muted-foreground"}
+                onPress={() => desktopCaptionsOn.update(on => !on)} />
             </If>
             <If when={isVideo()}>
               <View
@@ -2456,6 +2473,10 @@ export function MediaWorkspace(props: { sidebarInline?: boolean; onToggleNavigat
       >
         {(det) => (
           <>
+            <If when={desktopCaptionsOn() && hasAudioTrack() && !atEnd()}>
+              <DesktopSubtitles detail={det} lines={timed} index={activeSegmentIndex}
+                time={currentTime} close={() => desktopCaptionsOn.set(false)} />
+            </If>
             {/* 播放器始终挂载。专注时画面只占用正文右侧的留白。 */}
             <View
               testID="media-stage"
