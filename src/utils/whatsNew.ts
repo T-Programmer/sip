@@ -16,10 +16,23 @@ export interface ChangelogEntry {
 
 const BUNDLED_CHANGELOG: readonly ChangelogEntry[] = [
   {
+    ver: "v0.5.6",
+    date: "2026-12-25",
+    get notes() {
+      return [t("release056.desktop"), t("release056.background"), t("release056.captions")];
+    },
+  },
+  {
     ver: "v0.5.5",
     date: "2026-12-25",
     get notes() {
-      return [t("release055.desktop"), t("release055.background"), t("release055.captions")];
+      return [
+        t("release055.markup"),
+        t("release055.study"),
+        t("release055.books"),
+        t("release055.pinterest"),
+        t("release055.reading"),
+      ];
     },
   },
   {
