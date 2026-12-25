@@ -102,7 +102,8 @@
     "logoutFailed": "本机退出失败，请重试。"
   },
   "release056": {
-    "desktop": "播客播放器支持桌面字幕，可以拖动位置。",
+    "desktop": "播客桌面字幕可拖动，背景透明，支持自选并记住文字颜色。",
+    "toolbar": "鼠标移到字幕上，即可播放、暂停、后退 15 秒、前进 30 秒、静音或调节倍速。",
     "background": "切换应用或最小化细品时仍能看到当前句。",
     "captions": "桌面字幕沿用随听字幕的语言和双语顺序。",
     "manualUpdates": "桌面字幕版已关闭自动更新。手动安装官方版会替换此版本，移除桌面字幕功能。"
@@ -1165,6 +1166,18 @@
     "desktopSubtitles": "桌面字幕",
     "showDesktopSubs": "显示桌面字幕",
     "hideDesktopSubs": "隐藏桌面字幕",
+    "startPlayback": "开始播放",
+    "pausePlayback": "暂停播放",
+    "skipBack": "后退 15 秒",
+    "skipForward": "前进 30 秒",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "playbackRate": "播放速度",
+    "playbackControls": "返回播放控制",
+    "captionColor": "字幕颜色",
+    "hue": "色相",
+    "saturationBrightness": "饱和度和亮度",
+    "colorSaveFailed": "未能保存桌面字幕颜色",
     "replaySentence": "重听这句",
     "nextSentence": "下一句",
     "videoOverlayToggle": "画面叠加双语字幕",

@@ -102,7 +102,8 @@
     "logoutFailed": "Couldn’t sign out locally. Try again."
   },
   "release056": {
-    "desktop": "Open a movable desktop caption window from the podcast player.",
+    "desktop": "Drag desktop captions into place and choose a text color. Sip remembers your choice on a transparent background.",
+    "toolbar": "Hover over captions to play, pause, go back 15 seconds, skip ahead 30 seconds, mute, or change speed.",
     "background": "Keep the current line in view when you switch apps or minimize Sip.",
     "captions": "Desktop captions follow your caption language and bilingual line order.",
     "manualUpdates": "Automatic updates are off. Installing the official release will replace this build and remove desktop captions."
@@ -1165,6 +1166,18 @@
     "desktopSubtitles": "Desktop captions",
     "showDesktopSubs": "Show desktop captions",
     "hideDesktopSubs": "Hide desktop captions",
+    "startPlayback": "Play",
+    "pausePlayback": "Pause",
+    "skipBack": "Back 15 seconds",
+    "skipForward": "Forward 30 seconds",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "playbackRate": "Playback speed",
+    "playbackControls": "Back to playback controls",
+    "captionColor": "Caption color",
+    "hue": "Hue",
+    "saturationBrightness": "Saturation and brightness",
+    "colorSaveFailed": "Could not save the desktop caption color.",
     "replaySentence": "Replay this line",
     "nextSentence": "Next line",
     "videoOverlayToggle": "In-Video Bilingual Subtitles",

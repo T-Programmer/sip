@@ -102,7 +102,8 @@
     "logoutFailed": "ログアウトできません。再試行してください。"
   },
   "release056": {
-    "desktop": "ポッドキャストのプレーヤーからデスクトップ字幕を開き、ドラッグで位置を調整できます。",
+    "desktop": "透明な背景のデスクトップ字幕はドラッグで移動でき、選んだ文字色を記憶します。",
+    "toolbar": "字幕にポインタを合わせると、再生、一時停止、15秒戻し、30秒送り、消音、再生速度の変更ができます。",
     "background": "別のアプリに切り替えたり、Sip を最小化したりしても、再生中の文を表示します。",
     "captions": "デスクトップ字幕にも字幕の言語と対訳の表示順が反映されます。",
     "manualUpdates": "デスクトップ字幕版では自動更新が無効です。公式版を手動で上書きインストールすると、デスクトップ字幕が使えなくなります。"
@@ -1165,6 +1166,18 @@
     "desktopSubtitles": "デスクトップ字幕",
     "showDesktopSubs": "デスクトップ字幕を表示",
     "hideDesktopSubs": "デスクトップ字幕を隠す",
+    "startPlayback": "再生",
+    "pausePlayback": "一時停止",
+    "skipBack": "15秒戻す",
+    "skipForward": "30秒進める",
+    "mute": "消音",
+    "unmute": "消音を解除",
+    "playbackRate": "再生速度",
+    "playbackControls": "再生コントロールに戻る",
+    "captionColor": "字幕の文字色",
+    "hue": "色相",
+    "saturationBrightness": "彩度と明度",
+    "colorSaveFailed": "デスクトップ字幕の文字色を保存できませんでした。",
     "replaySentence": "もう一度聞く",
     "nextSentence": "次の文",
     "videoOverlayToggle": "動画内バイリンガル字幕",

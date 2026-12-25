@@ -102,7 +102,8 @@
     "logoutFailed": "本機登出失敗，請重試。"
   },
   "release056": {
-    "desktop": "Podcast 播放器支援桌面字幕，可以拖曳調整位置。",
+    "desktop": "Podcast 桌面字幕可拖曳，背景透明，並會記住你選的文字顏色。",
+    "toolbar": "將滑鼠移到字幕上，即可播放、暫停、倒轉 15 秒、快轉 30 秒、靜音或調整播放速度。",
     "background": "切換 App 或將細品縮到最小時，仍能看到目前的句子。",
     "captions": "桌面字幕沿用隨聽字幕的語言和雙語順序。",
     "manualUpdates": "桌面字幕版已關閉自動更新。手動安裝官方版會取代此版本，移除桌面字幕功能。"
@@ -1165,6 +1166,18 @@
     "desktopSubtitles": "桌面字幕",
     "showDesktopSubs": "顯示桌面字幕",
     "hideDesktopSubs": "隱藏桌面字幕",
+    "startPlayback": "開始播放",
+    "pausePlayback": "暫停播放",
+    "skipBack": "倒轉 15 秒",
+    "skipForward": "快轉 30 秒",
+    "mute": "靜音",
+    "unmute": "取消靜音",
+    "playbackRate": "播放速度",
+    "playbackControls": "返回播放控制",
+    "captionColor": "字幕顏色",
+    "hue": "色相",
+    "saturationBrightness": "飽和度與亮度",
+    "colorSaveFailed": "無法儲存桌面字幕顏色",
     "replaySentence": "重聽這句",
     "nextSentence": "下一句",
     "videoOverlayToggle": "畫面疊加雙語字幕",

@@ -1,20 +1,25 @@
 /**
  * [INPUT]: MediaWorkspace 提供校准段落、试听时间和跳转。audioCues 配对双语句子。
- * [OUTPUT]: AudioSubtitles 显示可重听的当前句和可跳转的下一句。DesktopSubtitles 在独立的桌面浮窗显示当前句。
+ * [OUTPUT]: AudioSubtitles 显示当前句和下一句。DesktopSubtitles 透明显示当前句，悬停时显示播放和调色控件。
  * [POS]: 音频双栏视图优先显示完整当前句。共用字幕偏好与译文，不请求转写，也不启动第二个播放器。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
-import { computed, signal, Text, View } from "nsh";
+import { computed, signal, Storage, Text, View } from "nsh";
+import { ColorArea, ColorPicker, ColorSlider, ColorSwatch } from "nsh/base";
 import { currentWindow, displays, Window } from "nsh/desktop";
+import type { JSX } from "nsh/jsx-runtime";
 import type { EpisodeDetail, TranscriptSegment } from "../types";
-import { companionPrefs, sipSettings } from "../store/appStore";
+import { companionPrefs, notify, sipSettings } from "../store/appStore";
 import { audioCues, captionLines, type AudioCue } from "../utils/audioCues";
 import { isNonChineseText } from "../utils/bilingual";
 import { resolveEnglishFontFamily, resolveEnglishFontSize, resolveFontFamily } from "../utils/fonts";
 import { formatClock } from "../utils/format";
 import { hudDisplay } from "../utils/hudPlacement";
 import { t } from "../utils/i18n";
-import { Ico, RotateCcw, X } from "./Icons";
+import { isDarkHex, normalizeSubColor, SUB_COLOR_SWATCHES } from "../utils/subtitleColors";
+import { Check, ChevronLeft, Ico, Palette, RotateCcw, X } from "./Icons";
+import { MEDIA_RATES } from "./PlaybackControls";
+import { SipIconButton } from "./SipChrome";
 import { SipTooltip } from "./SipTooltip";
 
 interface AudioTimeline {
@@ -62,14 +67,52 @@ function subtitleLines(cue: AudioCue) {
   return captionLines(cue, sipSettings().subtitleMode, sipSettings().subtitleOrder !== "orig-first");
 }
 
-export function DesktopSubtitles(props: AudioTimeline & { close: () => void }) {
+const colorKey = "sip.desktopSubtitles.color.v1";
+const savedColor = signal<string | undefined>(undefined);
+void Storage.getItem(colorKey).then(value => {
+  if (!savedColor()) savedColor.set(normalizeSubColor(value));
+}).catch(() => {});
+
+function DesktopColorPicker(props: { color: () => string; preview: (color: string) => void }) {
+  const swatches = [...SUB_COLOR_SWATCHES, { id: "black", hex: "#14161a" }];
+  const thumb = "w-3.5 h-3.5 rounded-full border-2 border-white shadow-sm";
+  return <ColorPicker class="flex-row items-center gap-2" value={props.color()} format="hex"
+    onChange={({ formatted }) => props.preview(formatted)}
+    onChangeEnd={({ formatted }) => {
+      const color = normalizeSubColor(formatted);
+      if (!color) return;
+      savedColor.set(color);
+      void Storage.setItem(colorKey, color).catch(() => notify(t("media.colorSaveFailed"), "error"));
+    }}>
+    <Each of={swatches}>{swatch =>
+      <ColorSwatch testID={"desktop-color-" + swatch().id} color={swatch().hex}
+        class="w-6 h-6 items-center justify-center rounded-full border border-black/15"
+        style={{ cursor: "pointer" }}>
+        <If when={props.color() === swatch().hex}>
+          <Ico icon={Check} size={14} class={isDarkHex(swatch().hex) ? "text-white" : "text-black"} />
+        </If>
+      </ColorSwatch>
+    }</Each>
+    <ColorArea testID="desktop-color-area" accessibilityLabel={t("media.saturationBrightness")}
+      class="w-28 h-8" panelClass="rounded-md" thumbClass={thumb} fillThumb />
+    <ColorSlider testID="desktop-color-hue" accessibilityLabel={t("media.hue")} channel="hue"
+      class="w-28 h-7 justify-center px-2" trackClass="h-3 rounded-full" thumbClass={thumb} fillThumb />
+  </ColorPicker>;
+}
+
+export function DesktopSubtitles(props: AudioTimeline & {
+  playbackControls: () => JSX.Element;
+  rate: () => number;
+  changeRate: (rate: number) => void;
+  close: () => void;
+}) {
   const screen = hudDisplay(displays(), currentWindow().state()?.display?.id);
   if (!screen) return null;
   const { origin, size } = screen.visibleBounds;
   const width = Math.min(820, Math.floor(size.width * 0.9));
   const position = {
     x: Math.round(origin.x + (size.width - width) / 2),
-    y: Math.round(origin.y + Math.max(0, size.height - 150)),
+    y: Math.round(origin.y + Math.max(0, size.height - 190)),
   };
   const { now } = audioTrack(props, () => true);
   const lines = computed(() => {
@@ -77,25 +120,73 @@ export function DesktopSubtitles(props: AudioTimeline & { close: () => void }) {
     return cue ? subtitleLines(cue) : [];
   });
   const fontSize = () => Math.min(26, (sipSettings().subtitleFontSize || 15) + 6);
+  const toolbar = signal<"playback" | "rate" | "color" | null>(null);
+  const preview = signal<string | undefined>(undefined);
+  const ink = () => preview() ?? savedColor() ?? "#ffffff";
+  const outline = computed(() => {
+    const edge = isDarkHex(ink()) ? "rgba(255,255,255,0.95)" : "rgba(0,0,0,0.95)";
+    return `0 0 1px ${edge}, 0 1px 3px ${edge}`;
+  });
+
+  function showPlayback() {
+    preview.set(undefined);
+    toolbar.set("playback");
+  }
 
   return <Window id="desktop-subtitles" kind="panel" title={t("media.desktopSubtitles")}
-    open={lines().length > 0} onOpenChange={props.close}
+    open={lines().length > 0 || toolbar() !== null} onOpenChange={props.close}
     display={screen.id} defaultPosition={position} defaultSize={{ width, height: 90 }}
     restoreBounds sizeToContent="height" frame="none" transparent shadow={false}
     level="floating" workspaces="all" focusable={false} activate={false} resizable={false}>
-    <View desktop={{ windowDrag: true }} class="relative rounded-2xl px-10 py-3 gap-1"
-      style={{ backgroundColor: "rgba(16, 18, 22, 0.84)", cursor: "grab" }}>
-      <View testID="desktop-current" accessibilityLabel={lines().join(" ")} class="gap-1">
-        <Each of={lines()}>{(line, index) =>
-          <Text class={index() === 0 ? "text-center text-white font-medium" : "text-center text-white/80"}
-            adjustsFontSizeToFit minimumFontScale={0.7}
-            style={{ fontSize: fontSize() - index() * 3, numberOfLines: 2 }}>{line()}</Text>
-        }</Each>
+    <View testID="desktop-panel" onMouseEnter={showPlayback}
+      onMouseLeave={() => { toolbar.set(null); preview.set(undefined); }}>
+      <View class="h-[54px] items-center justify-center">
+        <If when={toolbar()}>
+          <View testID="desktop-controls" desktop={{ windowDrag: false }}
+            class="h-11 flex-row items-center gap-1.5 px-2 rounded-2xl border border-border bg-sidebar shadow-sm">
+            <If when={toolbar() === "playback"} else={
+              <SipIconButton testID="desktop-return" icon={ChevronLeft}
+                accessibilityLabel={t("media.playbackControls")} onPress={showPlayback} />
+            }>
+              {props.playbackControls()}
+              <View testID="desktop-rate" role="button" accessibilityLabel={t("media.playbackRate")}
+                onPress={() => toolbar.set("rate")} style={{ cursor: "pointer" }}
+                class="h-[26px] min-w-[36px] px-2 items-center justify-center rounded-md border border-border bg-card hover:bg-accent">
+                <Text class="text-[11px] font-mono text-muted-foreground">{props.rate()}×</Text>
+              </View>
+              <SipIconButton testID="desktop-color" icon={Palette} iconSize={16}
+                accessibilityLabel={t("media.captionColor")} onPress={() => toolbar.set("color")} />
+            </If>
+            <If when={toolbar() === "rate"}>
+              <Each of={MEDIA_RATES}>{rate =>
+                <View testID={"desktop-rate-" + rate()} role="button" accessibilityLabel={rate() + "×"}
+                  accessibilityState={{ selected: rate() === props.rate() }} style={{ cursor: "pointer" }}
+                  onPress={() => { props.changeRate(rate()); showPlayback(); }}
+                  class={rate() === props.rate()
+                    ? "h-7 px-2 rounded-lg justify-center bg-sip-dot/15"
+                    : "h-7 px-2 rounded-lg justify-center hover:bg-accent"}>
+                  <Text class={rate() === props.rate() ? "text-xs text-sip-accent font-semibold" : "text-xs text-foreground"}>
+                    {rate()}×
+                  </Text>
+                </View>
+              }</Each>
+            </If>
+            <If when={toolbar() === "color"}>
+              <DesktopColorPicker color={ink} preview={color => preview.set(color)} />
+            </If>
+            <View class="h-4 w-px bg-border" />
+            <SipIconButton testID="desktop-subtitle-close" icon={X} iconSize={15}
+              accessibilityLabel={t("media.hideDesktopSubs")} onPress={props.close} />
+          </View>
+        </If>
       </View>
-      <View testID="desktop-subtitle-close" role="button" accessibilityLabel={t("media.hideDesktopSubs")}
-        desktop={{ windowDrag: false }} onPress={props.close} style={{ cursor: "pointer" }}
-        class="absolute right-2 top-2 w-7 h-7 items-center justify-center rounded-full hover:bg-white/15">
-        <Ico icon={X} size={15} class="text-white/70" />
+      <View testID="desktop-current" accessibilityLabel={lines().join(" ")}
+        desktop={{ windowDrag: true }} style={{ cursor: "grab" }} class="gap-1 px-8 pb-2">
+        <Each of={lines()}>{(line, index) =>
+          <Text class={index() === 0 ? "text-center font-medium" : "text-center"}
+            adjustsFontSizeToFit minimumFontScale={0.7}
+            style={{ color: ink(), textShadow: outline(), fontSize: fontSize() - index() * 3, numberOfLines: 2 }}>{line()}</Text>
+        }</Each>
       </View>
     </View>
   </Window>;

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: AudioPlayer 离线窗口、字幕时间索引和中英句对。
  * [OUTPUT]: 核对问答听写。精读、卡片和导读并存时核对四个入口的导出字体。验证换位与专注往返不重开音频。覆盖跳句、校准、断句、开关、窄窗和译文流入。
- * [POS]: 与视频播放器交互测试互补，验证随听字幕与桌面字幕的同步和窗口生命周期。
+ * [POS]: 验证随听字幕与桌面字幕的同步、浮窗控制、配色和窗口生命周期。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import { open, test, expect } from "nsh/test";
@@ -65,6 +65,7 @@ test("播客 · 桌面字幕独立开关，切换应用、变速和跳句时沿�
   await app.press("id:subtitle-line-1");
   expect(caption()).toBe(zh + " " + en);
   expect(app.audio().filter(call => call.command === "open").length).toBe(1);
+  await app.hover("id:desktop-current");
   await app.press("id:desktop-subtitle-close");
   expect(app.windowIds()).toEqual(["main"]);
   expect(app.accessibility(desktopToggle)?.selected).toBe(false);
@@ -72,6 +73,71 @@ test("播客 · 桌面字幕独立开关，切换应用、变速和跳句时沿�
   await app.press(desktopToggle);
   expect(app.windowIds()).toEqual(["main"]);
   expect(app.shows(now)).toBe(false);
+});
+
+test("播客 · 桌面字幕悬停操作同一个播放器，跳到字幕空档仍可继续操作", async () => {
+  using app = await launch("play");
+  await app.waitFor(desktopToggle);
+  await app.press(desktopToggle);
+  expect(app.shows("id:desktop-controls")).toBe(false);
+  expect(app.shows("id:desktop-subtitle-close")).toBe(false);
+  const captionY = app.layout("id:desktop-current")!.y;
+  await app.hover("id:desktop-current");
+  expect(app.layout("id:desktop-current")!.y).toBe(captionY);
+  await app.press("id:desktop-play-toggle");
+  await app.waitUntil(() => app.audio().some(call => call.command === "resume"));
+  await app.press("id:desktop-play-toggle");
+  expect(app.audio().some(call => call.command === "pause")).toBe(true);
+  await app.press("id:desktop-mute");
+  expect(app.audio().some(call => call.command === "set" && call.volume === 0)).toBe(true);
+  expect(app.accessibility("id:media-mute")?.label).toBe("取消静音");
+  await app.press("id:media-mute");
+  await app.hover("id:desktop-current");
+  expect(app.accessibility("id:desktop-mute")?.label).toBe("静音");
+  await app.press("id:desktop-rate");
+  await app.press("id:desktop-rate-1.5");
+  expect(app.audio().some(call => call.command === "set" && call.rate === 1.5)).toBe(true);
+  expect(app.shows("id:media-rate >> text:1.5×")).toBe(true);
+  const lastSeek = () => app.audio().filter(call => call.command === "seek").at(-1)?.position;
+  await app.press("id:desktop-back");
+  expect(lastSeek()).toBe(22);
+  await app.press("id:desktop-forward");
+  expect(lastSeek()).toBe(52);
+  expect(app.accessibility("id:desktop-current")?.label).toContain("一个停顿");
+  expect(app.audio().filter(call => call.command === "open").length).toBe(1);
+  expect(app.window("desktop-subtitles").state()?.focused).toBe(false);
+});
+
+test("播客 · 透明桌面字幕实时应用选色，重新打开后保留双语字色", async () => {
+  using app = await launch();
+  await app.waitFor(desktopToggle);
+  await app.press(desktopToggle);
+  expect(Boolean(app.viewStyle("id:desktop-panel")?.backgroundColor)).toBe(false);
+  await app.hover("id:desktop-current");
+  await app.press("id:desktop-color");
+  await app.press("id:desktop-color-yellow");
+  const key = "sip.desktopSubtitles.color.v1";
+  await app.waitUntil(() => app.storage()[key] === "#ffd54f");
+  const ink = (line: string) => app.spanStyle("id:desktop-current >> text:" + line).color;
+  expect(ink(zh)).toBe("#ffd54fff");
+  expect(ink(en)).toBe("#ffd54fff");
+  await app.hover("id:media-play-toggle");
+  expect(app.shows("id:desktop-controls")).toBe(false);
+  using reopened = await open("./AudioPlayer.tsx", {
+    platform: "macos", locale: "zh-CN", storage: { [key]: app.storage()[key]! },
+  });
+  await reopened.waitFor(desktopToggle);
+  await reopened.press(desktopToggle);
+  expect(reopened.spanStyle("id:desktop-current >> text:" + zh).color).toBe("#ffd54fff");
+  await reopened.hover("id:desktop-current");
+  await reopened.press("id:desktop-color");
+  await reopened.drag("id:desktop-color-area", { x: 35, y: -9 });
+  const custom = reopened.storage()[key]!;
+  expect(custom).not.toBe("#ffd54f");
+  await reopened.drag("id:desktop-color-hue", { x: 12 });
+  await reopened.press("id:desktop-return");
+  expect(reopened.storage()[key]).not.toBe(custom);
+  expect(reopened.spanStyle("id:desktop-current >> text:" + en).color).toBe(reopened.storage()[key] + "ff");
 });
 
 test("播客 · 主窗口最小化后桌面字幕仍可见，播完收起最后一句", async () => {
