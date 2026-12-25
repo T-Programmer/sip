@@ -508,6 +508,33 @@ test("四季指南在小窗口直达博客、节目、书目和探索首页", as
   }
 });
 
+test("桌面字幕版忽略官方版自动更新偏好，仅手动检查版本", async () => {
+  const officialPrefs = JSON.stringify({ autoDownload: true, lastCheckedAt: 123 });
+  const key = "sip.desktopSubtitles.updater.prefs.v1";
+  using app = await open("./App.tsx", {
+    platform: "macos",
+    locale: "zh-CN",
+    clock: {},
+    storage: { "sip.updater.prefs.v1": officialPrefs },
+  });
+  await app.waitFor("id:sidebar-add-btn");
+  await app.wait(1600);
+  await app.clock!.fastForward(6 * 60 * 60 * 1000);
+  await app.keyboard.press("mod+,");
+  await app.waitFor("id:settings-nav-about");
+  await app.press("id:settings-nav-about");
+  await app.waitFor("id:about-check-update-btn");
+  expect(app.texts().join("")).toContain("桌面字幕版已关闭自动更新");
+  expect(app.shows("id:about-auto-download-switch")).toBe(false);
+  expect(app.storage()[key]).toBe(undefined);
+  await app.press("id:about-check-update-btn");
+  await app.waitUntil(() => Boolean(app.storage()[key]));
+  const prefs = JSON.parse(app.storage()[key]!);
+  expect(prefs.autoDownload).toBe(false);
+  expect(prefs.lastCheckedAt > 0).toBe(true);
+  expect(app.storage()["sip.updater.prefs.v1"]).toBe(officialPrefs);
+});
+
 test("macOS 反复关窗并从 Dock 重开同一主窗口", async () => {
   using app = await open("./App.tsx", { platform: "macos", locale: "zh-CN" });
   const main = app.window("main");

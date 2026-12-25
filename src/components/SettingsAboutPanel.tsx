@@ -1,10 +1,11 @@
 /**
  * [INPUT]: updaterPhase 切换操作区。updaterState 只向进度条和状态文字提供下载进度。desktopFiles 提供本机路径或文件操作文案。SettingsJump 接收设置卡片位置。SIP_ACCENT 提供品牌橙。depends on ArtControls, nsh primitives (effect, Image, openUrl, signal, Text, View), Input from "nsh/base", store/updater (global auto-updater singleton with background download, installOnQuit, skip-version, and speed/ETA telemetry), utils/updater (formatUpdateBytes, formatLastChecked), SettingsPrimitives (SettingsSwitchRow), bundled QR assets (about-wechat-qr.jpg, about-reward-qr.png), sipApi, appStore, Icons
  * [OUTPUT]: 书源开关遮蔽输入。开启时校验口令，关闭时清空输入。下载按钮首帧显示忙碌态。分类查看和清理磁盘缓存。列出阅读与播放快捷键。关于页提供使用指南入口与全局后台增量自动更新（支持自动静默下载与退出时安装、实时速度/ETA进度条、离开页面不中断、可取消、跳过此版本、智能错误诊断与断点续传重试、GitHub 手动下载兜底）。exports SettingsGeneralSection and SettingsAboutSection
- * [POS]: Network/General and About/Update sections inside standalone SettingsView
+ * [POS]: 设置中的网络、通用和关于页面。桌面字幕版提示手动安装官方版的影响。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import { desktopFiles } from "../utils/desktopFiles";
+import { t } from "../utils/i18n";
 import { settingAnchor } from "./SettingsJump";
 import { SIP_ACCENT } from "../utils/tokens";
 import { effect, Image, openUrl, signal, Text, View } from "nsh";
@@ -21,6 +22,7 @@ import {
   unifiedSettings,
 } from "../store/appStore";
 import {
+  MANUAL_UPDATES_ONLY,
   isWindowsDesktop,
   autoDownloadUpdates,
   availableUpdate,
@@ -638,13 +640,17 @@ export function SettingsAboutSection() {
           <Text class="text-[11px] text-muted-foreground">Windows 版可手动检查正式版。下载 ZIP 后解压即可使用。</Text>
         }>
         <View class="rounded-xl border border-border bg-sidebar/60 overflow-hidden">
-          <SettingsSwitchRow
-            testID="about-auto-download-switch"
-            title="自动后台下载并在退出时安装更新"
-            desc="启动时和每 6 小时检查一次。手动检查也会自动下载，退出 Sip 后安装。"
-            checked={autoDownloadUpdates}
-            onToggle={() => setAutoDownloadUpdates(!autoDownloadUpdates())}
-          />
+          <If when={MANUAL_UPDATES_ONLY} else={
+            <SettingsSwitchRow
+              testID="about-auto-download-switch"
+              title="自动后台下载并在退出时安装更新"
+              desc="启动时和每 6 小时检查一次。手动检查也会自动下载，退出 Sip 后安装。"
+              checked={autoDownloadUpdates}
+              onToggle={() => setAutoDownloadUpdates(!autoDownloadUpdates())}
+            />
+          }>
+            <Text class="text-[12px] text-muted-foreground px-3.5 py-2.5">{t("release056.manualUpdates")}</Text>
+          </If>
           <SettingsSwitchRow
             testID="about-beta-channel-switch"
             borderedTop

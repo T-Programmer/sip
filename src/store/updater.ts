@@ -1,7 +1,7 @@
 /**
  * [INPUT]: shouldAutoDownload 和 createUpdateProgress 统一手动与后台检查。desktopPlatform 统一系统识别。sipApi 仅在用户检查更新时取 Windows 正式版。depends on computed, signal, Storage from "nsh", openUrl from "nsh", nsh/updater (checkForPackage, checkForUpdate, downloadPackage, downloadUpdate, installAndRestart, installOnQuit, restartToPackage, runningPackage, shellInfo), resolvedUiLocale from ../utils/i18n, helpers from ../utils/updater, and PendingUpdateCache from ../utils/whatsNew
  * [OUTPUT]: updaterPhase 区分传输和不可取消的解包验签。exports UpdaterPhase, UpdaterSnapshot, availableUpdate, updaterState, autoDownloadUpdates, lastUpdateCheckedAt, skippedUpdateKey, updaterShellInfo, updaterRunningPkg, setUpdaterNotifier, hydrateUpdaterPrefs, startUpdaterLifecycle, stopUpdaterLifecycle, checkForUpdatesNow, downloadActiveUpdate, cancelUpdateDownload, restartToApplyUpdate, scheduleInstallOnQuit, skipCurrentUpdate, setAutoDownloadUpdates, and openUpdateDownloadPage
- * [POS]: Global singleton auto-updater state machine decoupled from UI mount lifecycle; enforces NSH single-flight lock, 6-hour periodic quiet checks, silent background downloads, installOnQuit staging, speed/ETA telemetry, and Skip-This-Version persistence
+ * [POS]: 桌面字幕版仅允许手动更新，单独保存更新偏好。检查、下载、安装共用全局状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import { sipApi } from "../api/client";
@@ -39,7 +39,9 @@ import {
 } from "../utils/updater";
 import type { PendingUpdateCache } from "../utils/whatsNew";
 
-const UPDATER_PREFS_KEY = "sip.updater.prefs.v1";
+// 官方更新会替换桌面字幕版。两个版本共用数据目录，更新偏好需独立保存。
+export const MANUAL_UPDATES_ONLY = true;
+const UPDATER_PREFS_KEY = "sip.desktopSubtitles.updater.prefs.v1";
 const WHATS_NEW_PENDING_KEY = "sip.whatsNew.pendingUpdate.v1";
 
 /** Periodic quiet recheck interval for long-running desktop sessions (6 hours). */
@@ -94,7 +96,7 @@ const INITIAL_SNAPSHOT: UpdaterSnapshot = {
 
 export const updaterState = signal<UpdaterSnapshot>(INITIAL_SNAPSHOT);
 export const updaterPhase = computed<UpdaterPhase>(() => updaterState().phase);
-export const autoDownloadUpdates = signal<boolean>(true);
+export const autoDownloadUpdates = signal<boolean>(!MANUAL_UPDATES_ONLY);
 export const betaChannelEnabled = signal<boolean>(defaultBetaChannel(updaterShellInfo().version));
 export const lastUpdateCheckedAt = signal<number | null>(null);
 export const skippedUpdateKey = signal<string | null>(null);
@@ -173,7 +175,7 @@ async function readUpdaterPrefs(): Promise<void> {
     if (!raw) return;
     const parsed = JSON.parse(raw) as PersistedUpdaterPrefs;
     if (!parsed || typeof parsed !== "object") return;
-    if (typeof parsed.autoDownload === "boolean") {
+    if (!MANUAL_UPDATES_ONLY && typeof parsed.autoDownload === "boolean") {
       autoDownloadUpdates.set(parsed.autoDownload);
     }
     if (typeof parsed.betaChannel === "boolean") {
@@ -226,8 +228,8 @@ function canSelfInstall(update: ResolvedUpdate): boolean {
  * quiet startup check, and schedules 6-hour periodic rechecks for long sessions.
  */
 export async function startUpdaterLifecycle(): Promise<void> {
-  if (isWindowsDesktop()) return;
   await hydrateUpdaterPrefs();
+  if (MANUAL_UPDATES_ONLY || isWindowsDesktop()) return;
   void checkForUpdatesNow({ quiet: true });
   if (!recheckTimer) {
     recheckTimer = setInterval(() => {
@@ -256,7 +258,7 @@ export async function checkForUpdatesNow(options?: { quiet?: boolean }): Promise
   const quiet = Boolean(options?.quiet);
 
   const windows = isWindowsDesktop();
-  if (windows && quiet) return;
+  if (quiet && (MANUAL_UPDATES_ONLY || windows)) return;
 
   // If a download or staged update is already active, keep it intact rather than colliding.
   const cur = updaterState();
@@ -319,7 +321,7 @@ export async function checkForUpdatesNow(options?: { quiet?: boolean }): Promise
           updaterState.set({
             ...INITIAL_SNAPSHOT,
             phase: "up_to_date",
-            upToDateMessage: windows ? "当前已是最新正式版。" : shell.packages
+            upToDateMessage: windows ? "当前已是最新正式版。" : shell.version
               ? channel
                 ? "当前已是最新版本（暂无新的 Beta 抢先体验版）。"
                 : "当前已是最新版本。"
@@ -604,6 +606,7 @@ export function skipCurrentUpdate(): void {
 }
 
 export function setAutoDownloadUpdates(enabled: boolean): void {
+  if (MANUAL_UPDATES_ONLY) return;
   autoDownloadUpdates.set(enabled);
   persistPrefs();
   notifySink(

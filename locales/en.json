@@ -104,7 +104,8 @@
   "release056": {
     "desktop": "Open a movable desktop caption window from the podcast player.",
     "background": "Keep the current line in view when you switch apps or minimize Sip.",
-    "captions": "Desktop captions follow your caption language and bilingual line order."
+    "captions": "Desktop captions follow your caption language and bilingual line order.",
+    "manualUpdates": "Automatic updates are off. Installing the official release will replace this build and remove desktop captions."
   },
   "release055": {
     "markup": "Select regions, type and draw on PDFs, and follow figure and table references across pages.",
