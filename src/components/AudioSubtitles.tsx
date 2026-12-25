@@ -1,6 +1,6 @@
 /**
  * [INPUT]: MediaWorkspace 提供校准段落、试听时间和跳转。audioCues 配对双语句子。
- * [OUTPUT]: AudioSubtitles 显示当前句和下一句。DesktopSubtitles 透明显示当前句，悬停时显示播放和调色控件。
+ * [OUTPUT]: AudioSubtitles 与 DesktopSubtitles 按行共用字幕字体和英文字体设置。桌面字幕悬停时显示播放和调色控件。
  * [POS]: 音频双栏视图优先显示完整当前句。共用字幕偏好与译文，不请求转写，也不启动第二个播放器。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -65,6 +65,11 @@ function audioTrack(props: AudioTimeline, compact: () => boolean) {
 
 function subtitleLines(cue: AudioCue) {
   return captionLines(cue, sipSettings().subtitleMode, sipSettings().subtitleOrder !== "orig-first");
+}
+
+function subtitleFontFamily(foreign: boolean) {
+  const font = companionPrefs().subtitleFont;
+  return foreign ? resolveEnglishFontFamily(sipSettings().englishFontFamily, font) : resolveFontFamily(font);
 }
 
 const colorKey = "sip.desktopSubtitles.color.v1";
@@ -185,7 +190,11 @@ export function DesktopSubtitles(props: AudioTimeline & {
         <Each of={lines()}>{(line, index) =>
           <Text class={index() === 0 ? "text-center font-medium" : "text-center"}
             adjustsFontSizeToFit minimumFontScale={0.7}
-            style={{ color: ink(), textShadow: outline(), fontSize: fontSize() - index() * 3, numberOfLines: 2 }}>{line()}</Text>
+            style={{
+              fontFamily: subtitleFontFamily(isNonChineseText(line())),
+              fontSize: fontSize() - index() * 3,
+              color: ink(), textShadow: outline(), numberOfLines: 2,
+            }}>{line()}</Text>
         }</Each>
       </View>
     </View>
@@ -204,10 +213,6 @@ export function AudioSubtitles(props: AudioTimeline & { seek: (at: number) => vo
       sipSettings().audioSubtitlesShowNext !== false &&
       height() - currentHeight() >= (width() < 460 ? 208 : 178)
   );
-  const font = computed(() => resolveFontFamily(companionPrefs().subtitleFont));
-  const latin = computed(() => resolveEnglishFontFamily(
-    sipSettings().englishFontFamily, companionPrefs().subtitleFont,
-  ));
 
   function Caption(p: { cue: () => AudioCue; preview?: boolean }) {
     const pair = computed(() => subtitleLines(p.cue()));
@@ -244,7 +249,7 @@ export function AudioSubtitles(props: AudioTimeline & { seek: (at: number) => vo
         class={l.second || upcoming() ? "text-muted-foreground text-center" : "text-foreground text-center"}
         adjustsFontSizeToFit minimumFontScale={0.72}
         style={{
-          fontFamily: foreign() ? latin() : font(),
+          fontFamily: subtitleFontFamily(foreign()),
           fontSize: size(), lineHeight: Math.round(size() * 1.5),
           fontWeight: l.second || upcoming() ? "400" : "500",
           numberOfLines: p.preview ? 3 : 4,

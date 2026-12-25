@@ -1,7 +1,7 @@
 /**
  * [INPUT]: AudioPlayer 离线窗口、字幕时间索引和中英句对。
  * [OUTPUT]: 核对问答听写。精读、卡片和导读并存时核对四个入口的导出字体。验证换位与专注往返不重开音频。覆盖跳句、校准、断句、开关、窄窗和译文流入。
- * [POS]: 验证随听字幕与桌面字幕的同步、浮窗控制、配色和窗口生命周期。
+ * [POS]: 验证随听字幕与桌面字幕的内容和字体同步、浮窗控制、配色和窗口生命周期。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import { open, test, expect } from "nsh/test";
@@ -138,6 +138,21 @@ test("播客 · 透明桌面字幕实时应用选色，重新打开后保留双�
   await reopened.press("id:desktop-return");
   expect(reopened.storage()[key]).not.toBe(custom);
   expect(reopened.spanStyle("id:desktop-current >> text:" + en).color).toBe(reopened.storage()[key] + "ff");
+});
+
+test("播客 · 桌面字幕实时跟随字幕字体，原文优先时保留独立英文字体", async () => {
+  using app = await launch("first");
+  await app.waitFor(now);
+  await app.press(desktopToggle);
+  const family = (line: string) => app.spanStyle("id:desktop-current >> text:" + line).fontFamily;
+  expect(family(zh)).toBe("PingFang SC");
+  expect(family(en)).toBe("Georgia");
+  await app.press("id:media-typography");
+  await app.press("id:font-chip-LXGW WenKai");
+  const selected = app.spanStyle(now + " >> text:" + zh).fontFamily;
+  expect(selected).toContain("WenKai");
+  expect(family(zh)).toBe(selected);
+  expect(family(en)).toBe("Georgia");
 });
 
 test("播客 · 主窗口最小化后桌面字幕仍可见，播完收起最后一句", async () => {

@@ -105,7 +105,7 @@
     "desktop": "Drag desktop captions into place and choose a text color. Sip remembers your choice on a transparent background.",
     "toolbar": "Hover over captions to play, pause, go back 15 seconds, skip ahead 30 seconds, mute, or change speed.",
     "background": "Keep the current line in view when you switch apps or minimize Sip.",
-    "captions": "Desktop captions follow your caption language and bilingual line order.",
+    "captions": "Desktop captions follow your caption font, language, and bilingual line order, including any separate font you choose for English.",
     "manualUpdates": "Automatic updates are off. Installing the official release will replace this build and remove desktop captions."
   },
   "release055": {
